@@ -3,18 +3,22 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { canvas, png } from './mask.js';
 import { assembleCase, glassMaterial, loadCase } from './case-model.js';
 import { gallerySurface } from './gallery-surfaces.js';
+import { standardLighting } from './lighting.js';
 
 const dimensions={square:[1.75,1.65,1.55],tall:[1.36,2.26,1.34],wide:[2.35,1.32,1.48],round:[1.69,1.75,1.69]};
 export const backgrounds={white:['#d6d5d1','#a7a49c'],black:['#aaa8a5','#696762'],wood:['#c9c2b6','#948577']};
 export const defaults={
   shape:'square',material:'white',place:'base',size:100,x:0,y:0,z:0,tilt:0,
-  lx:-2,lz:3,ly:4.6,power:28,light:'white',shadow:true,density:55,blur:25,
+  ...standardLighting,lightingPreset:'standard',shadow:true,
   wall:backgrounds.white[0],floor:backgrounds.white[1],
   title:'',artist:'',year:'',medium:'',description:'',
   panel:'stand',px:0,py:0,ps:100,paper:'#f5f0e5',ink:'#292824',angle:[0,0]
 };
 const clamp=T.MathUtils.clamp;
 const rad=T.MathUtils.degToRad;
+const keyTints={white:'#fff8ed',warm:'#ffd3a1',cool:'#c7dfff'};
+const fillTints={white:'#faf8f4',warm:'#fff1db',cool:'#d0e4ff'};
+const ambientTints={white:'#f9f8f4',warm:'#f9e4cb',cool:'#dbe8fa'};
 
 let timber;
 const contactCanvases=new Map();
@@ -112,7 +116,6 @@ export class Gallery {
     // The reflection map contains floating-point light panels and is baked once per renderer.
     this.environment=pmrem.fromScene(room,0,.1,100,{size:128});
     this.scene.environment=this.environment.texture;
-    this.scene.environmentIntensity=.82;
     room.dispose();pmrem.dispose();
     this.camera=new T.PerspectiveCamera(33,1,.1,70);
     this.root=new T.Group();this.scene.add(this.root);
@@ -219,11 +222,12 @@ export class Gallery {
     mesh(box(22,12,.08),wall,0,6,-2.22).receiveShadow=true;
     const reveal=new T.Color(s.floor).lerp(new T.Color(s.wall),.38).multiplyScalar(.68);
     mesh(box(22,.014,.018),solid(reveal,.88),0,.006,-2.171);
-    root.add(new T.HemisphereLight('#f9f8f4','#8b8f92',.92));
-    const fill=new T.PointLight('#fff1db',7.8,9,2);
+    this.scene.environmentIntensity=s.reflection;
+    root.add(new T.HemisphereLight(ambientTints[s.ambientColor],'#8b8f92',s.ambientPower));
+    const fill=new T.PointLight(fillTints[s.fillColor],s.fillPower,9,2);
     fill.position.set(-2.8,3.9,-.25);
     root.add(fill);
-    const light=new T.SpotLight(({white:'#fff8ed',warm:'#ffd3a1',cool:'#c7dfff'})[s.light],s.power,13,.66,.72,1.65);
+    const light=new T.SpotLight(keyTints[s.light],s.power,13,s.beam,s.falloff,1.65);
     light.position.set(s.lx,s.ly,s.lz);light.target.position.set(0,deck+.55,0);
     light.castShadow=Boolean(loaded && s.shadow && s.power>0);
     light.shadow.mapSize.set(512,512);

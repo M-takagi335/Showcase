@@ -1,4 +1,5 @@
 import { Gallery, defaults, backgrounds } from './scene.js';
+import { lightColors, lightingPresets } from './lighting.js';
 import { canvas, decode, cutout, composite, crop, png } from './mask.js';
 import { examples, exampleImage } from './examples.js';
 import { records, store, remove } from './storage.js';
@@ -23,6 +24,7 @@ function show(target){
 }
 function fresh(settings={}) {
   state=structuredClone({...defaults,...settings});
+  if(!Object.hasOwn(lightingPresets,state.lightingPreset))state.lightingPreset='standard';
   source=mask=baseline=artwork=id=null;
   undo=[];redo=[];editingDraft=false;
 }
@@ -201,7 +203,7 @@ const config=[
   ]],
   ['照明・影',[
     ['lx','ライトの左右',[-4,4,.1]],['lz','ライトの前後',[-4,5,.1]],['ly','ライトの高さ',[3.5,7,.1]],
-    ['power','ライトの強さ',[0,65]],['light','ライトの色',{white:'白色',warm:'暖色',cool:'寒色'}],
+    ['power','ライトの強さ',[0,65]],['light','ライトの色',lightColors],
     ['shadow','影を表示','checkbox'],['density','影の濃さ',[0,100]],['blur','影のぼかし',[0,100]]
   ]],
   ['背景',[['wall','壁の色','color'],['floor','床の色','color']]],
@@ -225,7 +227,7 @@ function el(tag,text,parent){
 function button(parent,text,action){
   const item=el('button',text,parent);item.onclick=action;return item;
 }
-function field(parent,[key,text,type,placeholder]){
+function field(parent,[key,text,type,placeholder],onChange=()=>{}){
   const label=el('label',null,parent);
   el('span',text,label);
   const options=typeof type==='object'&&!Array.isArray(type);
@@ -248,8 +250,55 @@ function field(parent,[key,text,type,placeholder]){
       [state.wall,state.floor]=backgrounds[state.material];
       for(const color of ['wall','floor'])$('controls').querySelector('[data-key='+color+']').value=state[color];
     }
+    onChange();
     render();
   };
+  return input;
+}
+function lightingControls(parent,fields){
+  const label=el('label',null,parent);
+  el('span','照明プリセット',label);
+  const select=el('select',null,label);
+  for(const [id,preset] of Object.entries(lightingPresets)){
+    el('option',preset.name,select).value=id;
+  }
+  select.value=state.lightingPreset;
+  const status=el('p',null,parent);
+  status.className='lighting-status';
+  status.setAttribute('role','status');
+  const reset=button(parent,'プリセットに戻す',applyPreset);
+  const inputs=new Map();
+  const manual=el('details',null,parent);
+  manual.className='lighting-manual';
+  el('summary','手動で調整',manual);
+  for(const data of fields)inputs.set(data[0],field(manual,data,refreshStatus));
+
+  const extra=el('details',null,manual);
+  el('summary','補助光・環境光',extra);
+  for(const data of [
+    ['fillPower','補助光の強さ',[0,25,.1]],['fillColor','補助光の色',lightColors],
+    ['ambientPower','環境光の強さ',[0,1.6,.01]],['ambientColor','環境光の色',lightColors],
+    ['reflection','環境反射の強さ',[0,1.5,.01]]
+  ])inputs.set(data[0],field(extra,data,refreshStatus));
+
+  function refreshStatus(){
+    const preset=lightingPresets[state.lightingPreset];
+    const changed=Object.entries(preset.settings).some(([key,value])=>state[key]!==value);
+    status.textContent=preset.name+(changed?'（手動調整あり）':'');
+    reset.disabled=!changed;
+  }
+  function applyPreset(){
+    state.lightingPreset=select.value;
+    const {settings}=lightingPresets[select.value];
+    Object.assign(state,settings);
+    for(const [key,value] of Object.entries(settings)){
+      if(inputs.has(key))inputs.get(key).value=value;
+    }
+    refreshStatus();
+    render();
+  }
+  select.onchange=applyPreset;
+  refreshStatus();
 }
 function buildControls(){
   const target=$('controls');target.replaceChildren();
@@ -261,7 +310,8 @@ function buildControls(){
     const details=el('details',null,target);
     details.open=name==='ショーケース';
     el('summary',name,details);
-    for(const data of fields)field(details,data);
+    if(name==='照明・影')lightingControls(details,fields);
+    else for(const data of fields)field(details,data);
     if(name==='展示物の配置'){
       button(details,'配置を初期化',()=>{
         for(const key of ['place','size','x','y','z','tilt']){

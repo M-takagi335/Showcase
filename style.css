@@ -282,3 +282,14 @@ footer span {
   font-size:.82rem;
   pointer-events:none;
 }
+.lighting-status {
+  margin:.35rem 0 .55rem;
+  font-size:.85rem;
+  color:#5b574d;
+}
+.lighting-manual {
+  margin-top:.8rem;
+}
+.lighting-manual details {
+  margin-top:.85rem;
+}
