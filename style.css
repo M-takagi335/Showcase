@@ -293,3 +293,33 @@ footer span {
 .lighting-manual details {
   margin-top:.85rem;
 }
+.room-level {
+  display:block;
+  margin:-.35rem 0 .6rem;
+  font-variant-numeric:tabular-nums;
+  color:#5b574d;
+  text-align:right;
+}
+.room-comparison {
+  margin-top:.8rem;
+}
+.room-choices {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.5rem;
+}
+.room-choices button {
+  padding:.25rem;
+  text-align:left;
+}
+.room-choices img {
+  width:100%;
+  height:auto;
+  display:block;
+}
+.room-choices span {
+  display:block;
+  padding:.2rem;
+  font-size:.82rem;
+  line-height:1.3;
+}

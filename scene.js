@@ -4,12 +4,14 @@ import { canvas, png } from './mask.js';
 import { assembleCase, glassMaterial, loadCase } from './case-model.js';
 import { gallerySurface } from './gallery-surfaces.js';
 import { standardLighting } from './lighting.js';
+import { defaultRoomPreset, makeRoomRig } from './room-lighting.js';
 
 const dimensions={square:[1.75,1.65,1.55],tall:[1.36,2.26,1.34],wide:[2.35,1.32,1.48],round:[1.69,1.75,1.69]};
 export const backgrounds={white:['#d6d5d1','#a7a49c'],black:['#aaa8a5','#696762'],wood:['#c9c2b6','#948577']};
 export const defaults={
   shape:'square',material:'white',place:'base',size:100,x:0,y:0,z:0,tilt:0,
   ...standardLighting,lightingPreset:'standard',shadow:true,
+  roomPreset:defaultRoomPreset,roomBrightness:100,
   wall:backgrounds.white[0],floor:backgrounds.white[1],
   title:'',artist:'',year:'',medium:'',description:'',
   panel:'stand',px:0,py:0,ps:100,paper:'#f5f0e5',ink:'#292824',angle:[0,0]
@@ -103,9 +105,10 @@ function labelTexture(s) {
 export class Gallery {
   constructor(parent,onAngle=()=>{}){
     this.parent=parent;this.onAngle=onAngle;
+    this.compact=matchMedia('(pointer: coarse)').matches;
     this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
     this.renderer.setClearColor('#dedbd5');
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.compact?1.4:1.65));
     this.renderer.toneMapping=T.NeutralToneMapping;
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -166,6 +169,19 @@ export class Gallery {
     for(const texture of textures)texture.dispose();
     this.root.clear();
   }
+  setRoomLighting(s){
+    if(this.roomId!==s.roomPreset){
+      this.roomRig?.group.removeFromParent();
+      this.roomRig?.group.traverse(part=>part.shadow?.dispose());
+      this.roomRig=makeRoomRig(s.roomPreset,!this.compact);
+      this.scene.add(this.roomRig.group);
+      this.roomId=s.roomPreset;
+      this.renderer.shadowMap.needsUpdate=true;
+    }
+    const scale=s.roomBrightness/100;
+    for(const [light,power] of this.roomRig.lights)light.intensity=power*scale;
+    this.scene.environmentIntensity=.42*s.reflection+.58*this.roomRig.reflection*scale;
+  }
   update(s,image){
     this.state=s;this.image=image;
     const shape=s.shape;
@@ -191,6 +207,17 @@ export class Gallery {
     this.modelNotice.hidden=Boolean(model);
     this.modelNotice.textContent=model?'':'3Dモデルを読み込めなかったため、簡易ケースを表示しています。';
     this.parent.dataset.caseModel=model?shape:'fallback';
+    this.setRoomLighting(s);
+    const unchanged=this.renderedImage===image && this.renderedModel===model && this.renderedState
+      && Object.entries(s).every(([key,value])=>
+        ['angle','roomPreset','roomBrightness'].includes(key) || value===this.renderedState[key]);
+    if(unchanged){
+      this.draw();
+      return;
+    }
+    this.renderedState={...s};
+    this.renderedImage=image;
+    this.renderedModel=model;
     this.clear();
     const root=this.root;
     const [w,h,d]=dimensions[shape], round=shape==='round';
@@ -222,11 +249,11 @@ export class Gallery {
     mesh(box(22,12,.08),wall,0,6,-2.22).receiveShadow=true;
     const reveal=new T.Color(s.floor).lerp(new T.Color(s.wall),.38).multiplyScalar(.68);
     mesh(box(22,.014,.018),solid(reveal,.88),0,.006,-2.171);
-    this.scene.environmentIntensity=s.reflection;
-    root.add(new T.HemisphereLight(ambientTints[s.ambientColor],'#8b8f92',s.ambientPower));
-    const fill=new T.PointLight(fillTints[s.fillColor],s.fillPower,9,2);
+    root.add(new T.HemisphereLight(ambientTints[s.ambientColor],'#8b8f92',s.ambientPower*.42));
+    const fill=new T.SpotLight(fillTints[s.fillColor],s.fillPower,9,.73,.9,1.7);
     fill.position.set(-2.8,3.9,-.25);
-    root.add(fill);
+    fill.target.position.set(0,deck+.35,0);
+    root.add(fill,fill.target);
     const light=new T.SpotLight(keyTints[s.light],s.power,13,s.beam,s.falloff,1.65);
     light.position.set(s.lx,s.ly,s.lz);light.target.position.set(0,deck+.55,0);
     light.castShadow=Boolean(loaded && s.shadow && s.power>0);
@@ -337,8 +364,8 @@ export class Gallery {
         const footHeight=.035;
         const postHeight=mount.y-footHeight;
         mesh(box(.038,postHeight,.035),solid('#716a61'),
-          mount.x,footHeight+postHeight/2,mount.z);
-        mesh(box(.38,footHeight,.35),solid('#716a61'),mount.x,footHeight/2,mount.z);
+          mount.x,footHeight+postHeight/2,mount.z).castShadow=true;
+        mesh(box(.38,footHeight,.35),solid('#716a61'),mount.x,footHeight/2,mount.z).castShadow=true;
       }
       if(s.panel==='base'){
         width=Math.min(w*.54,.8*size);
@@ -393,6 +420,8 @@ export class Gallery {
   }
   dispose(){
     this.observer.disconnect();this.clear();this.environment.dispose();
+    this.roomRig?.group.removeFromParent();
+    this.roomRig?.group.traverse(part=>part.shadow?.dispose());
     for(const material of [this.floorMaterial,this.wallMaterial]){
       material.map.dispose();material.bumpMap.dispose();material.dispose();
     }

@@ -1,5 +1,6 @@
 import { Gallery, defaults, backgrounds } from './scene.js';
 import { lightColors, lightingPresets } from './lighting.js';
+import { defaultRoomPreset, roomPresets } from './room-lighting.js';
 import { canvas, decode, cutout, composite, crop, png } from './mask.js';
 import { examples, exampleImage } from './examples.js';
 import { records, store, remove } from './storage.js';
@@ -25,6 +26,7 @@ function show(target){
 function fresh(settings={}) {
   state=structuredClone({...defaults,...settings});
   if(!Object.hasOwn(lightingPresets,state.lightingPreset))state.lightingPreset='standard';
+  if(!Object.hasOwn(roomPresets,state.roomPreset))state.roomPreset=defaultRoomPreset;
   source=mask=baseline=artwork=id=null;
   undo=[];redo=[];editingDraft=false;
 }
@@ -201,11 +203,12 @@ const config=[
     ['place','配置',{base:'台座に置く',float:'空中に浮かせる',riser:'小さな台に載せる'}],
     ['size','大きさ',[15,138]],['x','左右',[-100,100]],['y','上下',[-100,100]],['z','前後',[-100,100]],['tilt','傾き',[-35,35]]
   ]],
-  ['照明・影',[
+  ['ショーケース照明',[
     ['lx','ライトの左右',[-4,4,.1]],['lz','ライトの前後',[-4,5,.1]],['ly','ライトの高さ',[3.5,7,.1]],
     ['power','ライトの強さ',[0,65]],['light','ライトの色',lightColors],
     ['shadow','影を表示','checkbox'],['density','影の濃さ',[0,100]],['blur','影のぼかし',[0,100]]
   ]],
+  ['展示室照明',[]],
   ['背景',[['wall','壁の色','color'],['floor','床の色','color']]],
   ['作品情報',[
     ['title','作品タイトル','text','消費のあとに残るもの'],['artist','作者名','text','展示 花子'],
@@ -300,6 +303,43 @@ function lightingControls(parent,fields){
   select.onchange=applyPreset;
   refreshStatus();
 }
+function roomControls(parent){
+  const names=Object.fromEntries(Object.entries(roomPresets).map(([id,preset])=>[id,preset.name]));
+  const select=field(parent,['roomPreset','展示室スタイル',names],refresh);
+  const brightness=field(parent,['roomBrightness','展示室の明るさ',[45,145]],refresh);
+  const status=el('output',null,parent);
+  status.className='room-level';
+  status.setAttribute('aria-live','polite');
+  const reset=button(parent,'初期の明るさに戻す',()=>{
+    brightness.value=state.roomBrightness=defaults.roomBrightness;
+    refresh();
+    render();
+  });
+  const compare=el('details',null,parent);
+  compare.className='room-comparison';
+  el('summary','照明の比較',compare);
+  const choices=el('div',null,compare);
+  choices.className='room-choices';
+  const thumbnails=new Map();
+  for(const [id,name] of Object.entries(names)){
+    const choice=button(choices,null,()=>{
+      select.value=id;
+      select.dispatchEvent(new Event('input'));
+    });
+    const preview=el('img',null,choice);
+    preview.alt='';preview.loading='lazy';preview.width=240;preview.height=150;
+    preview.src=import.meta.env.BASE_URL+'room-previews/'+id+'.webp';
+    el('span',name,choice);
+    thumbnails.set(id,choice);
+  }
+  function refresh(){
+    status.textContent=state.roomBrightness+'%';
+    reset.disabled=state.roomBrightness===defaults.roomBrightness;
+    for(const [id,choice] of thumbnails)choice.setAttribute('aria-pressed',id===state.roomPreset);
+  }
+  refresh();
+}
+
 function buildControls(){
   const target=$('controls');target.replaceChildren();
   el('h2','作品を編集',target);
@@ -310,7 +350,8 @@ function buildControls(){
     const details=el('details',null,target);
     details.open=name==='ショーケース';
     el('summary',name,details);
-    if(name==='照明・影')lightingControls(details,fields);
+    if(name==='ショーケース照明')lightingControls(details,fields);
+    else if(name==='展示室照明')roomControls(details);
     else for(const data of fields)field(details,data);
     if(name==='展示物の配置'){
       button(details,'配置を初期化',()=>{
