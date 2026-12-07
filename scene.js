@@ -148,7 +148,8 @@ export class Gallery {
 
     const glass=new T.MeshPhysicalMaterial({
       color:'#dcefeb',roughness:.12,metalness:.25,envMapIntensity:1.5,
-      transparent:true,opacity:.11,depthWrite:false,side:T.DoubleSide
+      // A single subtle outer glass layer avoids washing out the artwork.
+      transparent:true,opacity:.035,depthWrite:false,side:T.FrontSide
     });
     const glassMesh=mesh(round?new T.CylinderGeometry(w/2,w/2,h,64,1,true):box(w,h,d),glass,0,deck+h/2,0);
     glassMesh.renderOrder=6;
@@ -181,8 +182,9 @@ export class Gallery {
       const lift=Math.max(0,deck+h-ey-.05-resting);
       const y=resting+lift*clamp((s.place==='float'?.42:0)+s.y/155,0,1);
       const holder=new T.Group();holder.position.set(x,y,z);holder.rotation.z=t;root.add(holder);this.art=holder;
-      const photo=mesh(new T.PlaneGeometry(width,height),new T.MeshStandardMaterial({
-        map:tex(image),transparent:true,alphaTest:.018,side:T.DoubleSide,roughness:1,depthWrite:false
+      const photo=mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({
+        // Preserve the original photo colors independently of the gallery lighting and exposure.
+        map:tex(image),transparent:true,alphaTest:.018,side:T.DoubleSide,toneMapped:false,depthWrite:false
       }),0,0,0,holder);
       photo.renderOrder=4;
       const riserWidth=Math.min(w*.71,Math.max(.46,ex*2+.12));
