@@ -25,3 +25,12 @@ U²-Net: Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar Zaiane,
 プロジェクト作成時はフレームワークを `static`、インストールを `npm ci`、ビルドを `npm run build`、公開ディレクトリを `dist` に指定します。既存プロジェクトへの更新は、そのプロジェクト ID を使って `lolipop deploy --project <id>` を実行します。
 
 [公式 CLI 手順](https://deploy.lolipop.jp/skills/lolipop-cli.md)
+
+## ショーケースの3Dモデル
+
+- 編集用データは `design/{square,tall,wide,round}.blend`、配信用のGLBは `public/cases/` にあります。
+- Blender 3.3で `blender --background --factory-startup --python design/build_cases.py` を実行すると両形式を再生成できます。
+- `Showcase` に形状ごとの外寸と内寸を格納しています。台座本体、上面、ガラス、面取りした縁、金具、接合部、小台はそれぞれ個別オブジェクトです。`DeckAnchor` が展示面の基準です。
+- `case-model.js` は形状ごとにGLBを初回表示時に読み込みます。塗装、木目、壁・床の凹凸はThree.js側で設定します。木目と凹凸はブラウザで生成するため、別のテクスチャファイルや外部素材はありません。
+- ガラスは小さな透過面の色変化と、視点に応じたフレネル反射を使っています。屈折は縁の色合いによる近似です。台座は床へ影を落とし、展示物の影は切り抜き画像の輪郭を各展示面に投影します。
+- `design/` の編集用データは `dist/` に含まれません。

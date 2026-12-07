@@ -267,3 +267,18 @@ footer span {
 }
 
 }
+#heroScene {
+  position:relative;
+}
+.model-notice {
+  position:absolute;
+  inset:auto 12px 10px;
+  width:fit-content;
+  max-width:calc(100% - 24px);
+  margin:0;
+  padding:.4rem .65rem;
+  background:#faf9f6;
+  color:#49463e;
+  font-size:.82rem;
+  pointer-events:none;
+}
