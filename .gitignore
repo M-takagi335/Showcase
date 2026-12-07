@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.lolipop/
+*.log

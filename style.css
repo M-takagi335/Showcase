@@ -1,0 +1,269 @@
+* {
+  box-sizing:border-box
+}
+body {
+  margin:0;
+  background:#faf9f6;
+  color:#242424;
+  font:16px/1.65 system-ui,"Yu Gothic",sans-serif
+}
+button,input,select,textarea {
+  font:inherit;
+  color:inherit
+}
+button {
+  padding:.65rem 1.05rem;
+  border:1px solid #bbb8b0;
+  background:#faf9f6;
+  cursor:pointer
+}
+button:hover {
+  background:#edeae3
+}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible {
+  outline:2px solid #9b4837;
+  outline-offset:3px
+}
+button:disabled {
+  opacity:.5;
+  cursor:default
+}
+.primary {
+  background:#252522;
+  color:white;
+  border-color:#252522
+}
+.primary:hover {
+  background:#514e46
+}
+.site-header,footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px clamp(16px,5vw,78px);
+  border-bottom:1px solid #d9d6ce
+}
+.brand {
+  font-family:Georgia,serif;
+  font-size:1.55rem;
+  border:0;
+  background:transparent;
+  padding:0
+}
+.brand span,footer span {
+  font: .75rem system-ui;
+  margin-left:1em;
+  color:#645f55
+}
+main {
+  max-width:1530px;
+  margin:auto;
+  padding:clamp(16px,4vw,58px)
+}
+h1,h2 {
+  font-family:"Yu Mincho",Georgia,serif;
+  font-weight:500;
+  line-height:1.2
+}
+h1 {
+  font-size:clamp(2rem,5vw,4rem);
+  margin:0 0 1rem
+}
+h2 {
+  font-size:1.8rem;
+  margin:2.4rem 0 1rem
+}
+.hero {
+  display:grid;
+  grid-template-columns:.7fr 1fr;
+  min-height:490px;
+  border-bottom:1px solid #d9d6ce
+}
+.intro {
+  align-self:center;
+  padding:1.7rem 1rem 2rem 0
+}
+.intro h1 {
+  font-size:clamp(3.2rem,7vw,7rem);
+  letter-spacing:-.07em
+}
+.intro p {
+  margin:1.6rem 0 2rem
+}
+.hero-art {
+  background:#eae7e1
+}
+#heroScene {
+  height:clamp(340px,39vw,590px)
+}
+.caption {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  padding:.9rem 1rem;
+  border-top:1px solid #d9d6ce
+}
+.caption span {
+  color:#645f55;
+  font-size:.85rem
+}
+.cards {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+  gap:16px
+}
+.card {
+  border:1px solid #d9d6ce;
+  padding:14px;
+  min-width:0
+}
+.card img {
+  display:block;
+  width:100%;
+  aspect-ratio:1.65;
+  object-fit:cover;
+  background:#eae7e1
+}
+.card h3 {
+  overflow-wrap:anywhere
+}
+.actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  margin:12px 0
+}
+.studio {
+  display:grid;
+  grid-template-columns:minmax(240px,320px) minmax(0,1fr);
+  gap:24px
+}
+.studio.viewing {
+  display:block
+}
+.stage {
+  min-width:0;
+  align-self:start;
+  background:#eae7e1
+}
+#scene {
+  height:clamp(420px,57vw,740px);
+  position:relative
+}
+#scene canvas,#heroScene canvas {
+  width:100%;
+  height:100%;
+  display:block;
+  touch-action:none
+}
+.stage-tools {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:10px
+}
+.stage-tools span {
+  font-size:.8rem;
+  color:#565249
+}
+.stage #viewActions {
+  padding:0 10px 12px;
+  margin:0
+}
+details {
+  border-top:1px solid #d9d6ce;
+  padding:.65rem 0
+}
+summary {
+  cursor:pointer;
+  padding:.25rem 0
+}
+details label {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(88px,1fr);
+  align-items:center;
+  gap:8px;
+  font-size:.9rem;
+  margin:.7rem 0
+}
+details input,details select,details textarea {
+  min-width:0;
+  max-width:100%
+}
+input[type=range] {
+  accent-color:#655d50
+}
+input[type=text],select,textarea {
+  padding:.35rem;
+  border:1px solid #bbb8b0;
+  background:#fff
+}
+textarea {
+  resize:vertical
+}
+#maskViewport {
+  height:min(55vh,540px);
+  overflow:hidden;
+  position:relative;
+  background:#eceae5 repeating-conic-gradient(#d8d5cf 0% 25%,transparent 0% 50%) 0 0/20px 20px;
+  touch-action:none
+}
+#maskCanvas {
+  position:absolute;
+  transform-origin:0 0;
+  touch-action:none
+}
+#capture video {
+  width:min(100%,540px);
+  display:block
+}
+#notice:empty {
+  display:none
+}
+#notice {
+  padding:.8rem 1rem;
+  background:#f2ebe0
+}
+button[aria-pressed=true] {
+  background:#292823;
+  color:white
+}
+[hidden] {
+  display:none!important
+}
+footer {
+  border-top:1px solid #d9d6ce;
+  border-bottom:0
+}
+@media(max-width:700px) {
+  .hero,.studio {
+  display:flex;
+  flex-direction:column
+}
+.studio .stage {
+  order:-1;
+  width:100%
+}
+.studio #scene {
+  height:clamp(300px,94vw,490px)
+}
+.stage-tools {
+  flex-wrap:wrap
+}
+.caption {
+  flex-wrap:wrap
+}
+.intro h1 {
+  font-size:clamp(3rem,13vw,5rem)
+}
+footer {
+  flex-wrap:wrap;
+  gap:6px
+}
+footer span {
+  margin:0
+}
+
+}
