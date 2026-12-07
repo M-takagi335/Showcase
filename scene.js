@@ -1,10 +1,11 @@
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { canvas, png } from './mask.js';
-import { assembleCase, loadCase } from './case-model.js';
+import { assembleCase, glassMaterial, loadCase } from './case-model.js';
+import { gallerySurface } from './gallery-surfaces.js';
 
 const dimensions={square:[1.75,1.65,1.55],tall:[1.36,2.26,1.34],wide:[2.35,1.32,1.48],round:[1.69,1.75,1.69]};
-export const backgrounds={white:['#dedbd5','#a9a59d'],black:['#aaa8a5','#696762'],wood:['#c9c2b6','#948577']};
+export const backgrounds={white:['#d6d5d1','#a7a49c'],black:['#aaa8a5','#696762'],wood:['#c9c2b6','#948577']};
 export const defaults={
   shape:'square',material:'white',place:'base',size:100,x:0,y:0,z:0,tilt:0,
   lx:-2,lz:3,ly:4.6,power:28,light:'white',shadow:true,density:55,blur:25,
@@ -15,24 +16,8 @@ export const defaults={
 const clamp=T.MathUtils.clamp;
 const rad=T.MathUtils.degToRad;
 
-let grain, timber;
+let timber;
 const contactCanvases=new Map();
-
-function surfaceGrain(repeat){
-  if(!grain){
-    grain=canvas(128,128);
-    const g=grain.getContext('2d'), pixels=g.createImageData(128,128);
-    for(let i=0;i<pixels.data.length;i+=4){
-      const value=125+Math.round(24*Math.sin(i*12.9898)*Math.cos(i*3.124));
-      pixels.data.set([value,value,value,255],i);
-    }
-    g.putImageData(pixels,0,0);
-  }
-  const texture=new T.CanvasTexture(grain);
-  texture.wrapS=texture.wrapT=T.RepeatWrapping;
-  texture.repeat.set(repeat,repeat);
-  return texture;
-}
 
 function contactTexture(round){
   if(!contactCanvases.has(round)){
@@ -124,11 +109,15 @@ export class Gallery {
     this.renderer.toneMappingExposure=1.05;
     this.scene=new T.Scene();
     const pmrem=new T.PMREMGenerator(this.renderer), room=new RoomEnvironment();
-    this.environment=pmrem.fromScene(room,0);
+    // The reflection map contains floating-point light panels and is baked once per renderer.
+    this.environment=pmrem.fromScene(room,0,.1,100,{size:128});
     this.scene.environment=this.environment.texture;
+    this.scene.environmentIntensity=.82;
     room.dispose();pmrem.dispose();
     this.camera=new T.PerspectiveCamera(33,1,.1,70);
     this.root=new T.Group();this.scene.add(this.root);
+    this.floorMaterial=gallerySurface('floor');
+    this.wallMaterial=gallerySurface('wall');
     this.models=new Map();
     this.failedModels=new Set();
     this.modelNotice=document.createElement('p');
@@ -164,11 +153,11 @@ export class Gallery {
     const textures=new Set(), materials=new Set();
     this.root.traverse(o=>{
       if(!o.userData.sharedCaseGeometry)o.geometry?.dispose();
-      if(o.material)materials.add(o.material);
+      if(o.material && o.material!==this.floorMaterial && o.material!==this.wallMaterial)materials.add(o.material);
       o.shadow?.dispose();
     });
     for(const material of materials){
-      for(const key of ['map','alphaMap','bumpMap'])if(material[key])textures.add(material[key]);
+      for(const key of ['map','alphaMap','bumpMap','roughnessMap'])if(material[key])textures.add(material[key]);
       material.dispose();
     }
     for(const texture of textures)texture.dispose();
@@ -224,13 +213,16 @@ export class Gallery {
       mesh(caseShape(w,base,d),baseMaterial,0,base/2,0);
       mesh(caseShape(w+.025,.06,d+.025),solid(s.material==='black'?'#353639':'#e4ded0'),0,base+.03,0);
     }
-    const floor=solid(s.floor,.92), wall=solid(s.wall,.97);
-    floor.bumpMap=surfaceGrain(18);floor.bumpScale=.004;
-    wall.bumpMap=surfaceGrain(24);wall.bumpScale=.003;
+    const floor=this.floorMaterial,wall=this.wallMaterial;
+    floor.color.set(s.floor);wall.color.set(s.wall);
     mesh(box(22,.06,22),floor,0,-.031,0).receiveShadow=true;
     mesh(box(22,12,.08),wall,0,6,-2.22).receiveShadow=true;
-    mesh(box(22,.018,.029),solid(s.floor),0,.012,-2.163);
-    root.add(new T.HemisphereLight('#fff6e9','#8e9096',1.2));
+    const reveal=new T.Color(s.floor).lerp(new T.Color(s.wall),.38).multiplyScalar(.68);
+    mesh(box(22,.014,.018),solid(reveal,.88),0,.006,-2.171);
+    root.add(new T.HemisphereLight('#f9f8f4','#8b8f92',.92));
+    const fill=new T.PointLight('#fff1db',7.8,9,2);
+    fill.position.set(-2.8,3.9,-.25);
+    root.add(fill);
     const light=new T.SpotLight(({white:'#fff8ed',warm:'#ffd3a1',cool:'#c7dfff'})[s.light],s.power,13,.66,.72,1.65);
     light.position.set(s.lx,s.ly,s.lz);light.target.position.set(0,deck+.55,0);
     light.castShadow=Boolean(loaded && s.shadow && s.power>0);
@@ -248,11 +240,7 @@ export class Gallery {
     }
 
     if(!loaded){
-      const glass=new T.MeshPhysicalMaterial({
-        color:'#dcefeb',roughness:.12,metalness:.25,envMapIntensity:1.5,
-        // A single subtle outer glass layer avoids washing out the artwork.
-        transparent:true,opacity:.035,depthWrite:false,side:T.FrontSide
-      });
+      const glass=glassMaterial();
       const glassMesh=mesh(round?new T.CylinderGeometry(w/2,w/2,h,64,1,true):box(w,h,d),glass,0,deck+h/2,0);
       glassMesh.renderOrder=6;
       const edge=new T.MeshStandardMaterial({color:'#9aaea9',transparent:true,opacity:.47,metalness:.35,roughness:.25,depthWrite:false});
@@ -290,7 +278,7 @@ export class Gallery {
       const holder=new T.Group();holder.position.set(x,y,z);holder.rotation.z=t;root.add(holder);this.art=holder;
       const photo=mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({
         // Preserve the original photo colors independently of the gallery lighting and exposure.
-        map:tex(image),transparent:true,alphaTest:.018,side:T.DoubleSide,toneMapped:false,depthWrite:false
+        map:tex(image),transparent:true,alphaTest:.018,side:T.DoubleSide,toneMapped:false
       }),0,0,0,holder);
       photo.renderOrder=4;
       const riserWidth=Math.min(w*.71,Math.max(.46,ex*2+.12));
@@ -339,8 +327,14 @@ export class Gallery {
       if(s.panel==='wall'){width=.98*size;panel.position.set(w/2+.69+shift*.35,1.8+up*.45,-2.173);}
       if(s.panel==='stand'){
         width=.78*size;panel.position.set(w/2+.58+shift*.38,1.03+up*.32,d*.23);panel.rotation.x=-.21;
-        mesh(box(.042,panel.position.y,.05),solid('#716a61'),panel.position.x,panel.position.y/2,panel.position.z);
-        mesh(box(.38,.035,.35),solid('#716a61'),panel.position.x,.017,panel.position.z);
+        const mount=new T.Vector3(0,-width*.17,-.047)
+          .applyEuler(panel.rotation).add(panel.position);
+        mesh(box(.056,.048,.048),solid('#716a61'),0,-width*.17,-.028,panel);
+        const footHeight=.035;
+        const postHeight=mount.y-footHeight;
+        mesh(box(.038,postHeight,.035),solid('#716a61'),
+          mount.x,footHeight+postHeight/2,mount.z);
+        mesh(box(.38,footHeight,.35),solid('#716a61'),mount.x,footHeight/2,mount.z);
       }
       if(s.panel==='base'){
         width=Math.min(w*.54,.8*size);
@@ -395,6 +389,9 @@ export class Gallery {
   }
   dispose(){
     this.observer.disconnect();this.clear();this.environment.dispose();
+    for(const material of [this.floorMaterial,this.wallMaterial]){
+      material.map.dispose();material.bumpMap.dispose();material.dispose();
+    }
     this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();this.modelNotice.remove();
     this.state=null;
   }
